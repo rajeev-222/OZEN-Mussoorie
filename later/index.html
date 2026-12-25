@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Private preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#efecec;color:#352c39;font:16px/1.6 "Helvetica Neue",Arial,sans-serif}
+form{width:100%;max-width:380px}h1{font:400 32px/1.15 "Big Caslon",Baskerville,Georgia,serif;margin:0 0 28px}.r{display:flex;justify-content:space-between;margin-bottom:8px}
+input,#b{width:100%;min-height:52px;font:inherit;border:1px solid #352c39;border-radius:0;background:none;color:inherit;padding:10px 14px}#b{margin-top:12px;background:#352c39;color:#efecec;cursor:pointer}#b:disabled{opacity:.6}
+#s{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+:focus-visible{outline:2px solid #352c39;outline-offset:3px}p{min-height:3em;margin:14px 0 0}</style></head>
+<body><form id="f"><h1>Private preview</h1><div class="r"><label for="p">Password</label><button type="button" id="s">Show</button></div><input id="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus><button id="b">Open the page</button><p id="m" role="status"></p></form>
+<noscript>Please turn on JavaScript to open this page.</noscript>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if(location.protocol==='http:'&&!local){location.replace('https:'+location.href.slice(5));return}
+// the file starts to download at once, so it is usually here before the password is typed
+var get=function(){return fetch('page.bin',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){return new Uint8Array(b)})},file=get();file.catch(function(){});
+// spaces, capital letters and long dashes picked up in copying don't matter
+var tidy=function(v){return v.replace(/[\s\u200b\ufeff]/g,'').replace(/[\u2010-\u2015\u2212]/g,'-').toLowerCase()};
+$('s').onclick=function(){var h=$('p').type==='password';$('p').type=h?'text':'password';$('s').textContent=h?'Hide':'Show'};
+var open=async function(word,quiet){
+  $('b').disabled=true;$('m').textContent='Opening.';
+  var data,html,fail=function(t){$('m').textContent=t;$('b').disabled=false};
+  if(!window.crypto||!crypto.subtle)return fail('This browser cannot open the page. Please use a current version of Chrome, Safari, Edge or Firefox.');
+  try{data=await file}catch(e){try{data=await(file=get())}catch(e){file=Promise.reject();file.catch(function(){});return fail('The page did not load. Check your connection and try again.')}}
+  try{
+    var raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(word),'PBKDF2',false,['deriveKey']);
+    var key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:data.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+    html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28)));
+  }catch(e){try{sessionStorage.removeItem('w')}catch(x){}if(quiet){return fail('')}fail('That password did not work. Check it and try again.');$('p').select();return}
+  try{sessionStorage.setItem('w',word)}catch(e){}
+  window.previewKey=key;document.open();document.write(html);document.close();
+};
+$('f').addEventListener('submit',function(e){e.preventDefault();open(tidy($('p').value))});
+// a refresh in the same tab opens without asking again
+var w;try{w=sessionStorage.getItem('w')}catch(e){}if(w)open(w,true);
+})();
+</script></body></html>
