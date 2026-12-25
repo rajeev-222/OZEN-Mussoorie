@@ -15,7 +15,7 @@ if(location.protocol==='http:'&&!local){location.replace('https:'+location.href.
 // the file starts to download at once, so it is usually here before the password is typed
 var get=function(){return fetch('page.bin',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(b){return new Uint8Array(b)})},file=get();file.catch(function(){});
 // spaces, capital letters and long dashes picked up in copying don't matter
-var tidy=function(v){return v.replace(/[\s\u200b\ufeff]/g,'').replace(/[\u2010-\u2015\u2212]/g,'-').toLowerCase()};
+var tabs=null,tidy=function(v){return v.replace(/[\s\u200b\ufeff]/g,'').replace(/[\u2010-\u2015\u2212]/g,'-').toLowerCase()};
 $('s').onclick=function(){var h=$('p').type==='password';$('p').type=h?'text':'password';$('s').textContent=h?'Hide':'Show'};
 var open=async function(word,quiet){
   $('b').disabled=true;$('m').textContent='Opening.';
@@ -28,10 +28,12 @@ var open=async function(word,quiet){
     html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28)));
   }catch(e){try{sessionStorage.removeItem('w')}catch(x){}if(quiet){return fail('')}fail('That password did not work. Check it and try again.');$('p').select();return}
   try{sessionStorage.setItem('w',word)}catch(e){}
-  window.previewKey=key;document.open();document.write(html);document.close();
+  if(tabs)tabs.close();window.previewKey=key;document.open();document.write(html);document.close();
 };
 $('f').addEventListener('submit',function(e){e.preventDefault();open(tidy($('p').value))});
 // a refresh in the same tab opens without asking again
 var w;try{w=sessionStorage.getItem('w')}catch(e){}if(w)open(w,true);
+// and a preview that is already open in another tab can pass the password on
+else try{tabs=new BroadcastChannel('preview');tabs.onmessage=function(e){if(e.data&&e.data.w&&!$('b').disabled&&!$('p').value)open(e.data.w,true)};tabs.postMessage('ask')}catch(e){tabs=null}
 })();
 </script></body></html>
