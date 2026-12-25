@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Private preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:#17101c;color:#f3ecee;font:17px/1.5 "Helvetica Neue",Arial,sans-serif}
+form{width:min(380px,100%)}h1{font:400 38px/1.1 Didot,"Bodoni 72",Georgia,serif;margin:0 0 28px}label{display:block;margin-bottom:8px}
+input,button{width:100%;min-height:52px;font:inherit;font-size:16px;border:0;padding:10px 14px}button{margin-top:12px;background:#d9a548;color:#241831;font-weight:600;cursor:pointer}
+:focus-visible{outline:3px solid #ddbfb4;outline-offset:3px}p{min-height:3em;margin:14px 0 0}</style></head>
+<body><form id="f"><h1>Private preview</h1><label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required autofocus><button id="b">Open the page</button><p id="m" role="status"></p></form>
+<script>
+const $=i=>document.getElementById(i);
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('b').disabled=true;$('m').textContent='Opening. This can take a few seconds.';
+  let data,html;
+  try{const r=await fetch('page.bin');if(!r.ok)throw 0;data=new Uint8Array(await r.arrayBuffer())}
+  catch{$('m').textContent='The page did not load. Check your connection and try again.';$('b').disabled=false;return}
+  try{
+    const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode($('p').value.trim()),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:data.slice(0,16),iterations:600000},raw,{name:'AES-GCM',length:256},false,['decrypt']);
+    html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.slice(28)));
+  }catch{$('m').textContent='That password did not work. Check it and try again.';$('b').disabled=false;$('p').select();return}
+  document.open();document.write(html);document.close();
+});
+</script></body></html>
